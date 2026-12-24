@@ -59,7 +59,9 @@ def print_pizza_summary(pizza_counts: dict[str, int], dietary_counts: dict[str, 
     p.set(align="left",bold=False,normal_textsize=True)
     p.software_columns(["Pizza Type", "Attendees", "Pizzas", "Slices"], widths=48, align=["left", "right", "right", "right"])
     for pizza_type, count in total_counts.items():
-        p.software_columns([pizza_type, str(count), str(math.ceil((count * 4) // 12)), str(count * 4)], widths=48, align=["left", "right", "right", "right"])
+        # Add the two sections' pizzas, as fasting and non-fasting are ordered separately
+        pizzas = sum(math.ceil((counts.get(pizza_type, 0) * 4) / 12) for counts in (pizza_counts, fasting_counts))
+        p.software_columns([pizza_type, str(count), str(pizzas), str(count * 4)], widths=48, align=["left", "right", "right", "right"])
     p.ln()
     p.text("Total: " + str(sum(total_counts.values())))
     p.ln()
@@ -69,7 +71,7 @@ def print_pizza_summary(pizza_counts: dict[str, int], dietary_counts: dict[str, 
     p.set(align="left",bold=False,normal_textsize=True)
     p.software_columns(["Pizza Type", "Attendees", "Pizzas", "Slices"], widths=48, align=["left", "right", "right", "right"])
     for pizza_type, count in pizza_counts.items():
-        p.software_columns([pizza_type, str(count), str(math.ceil((count * 4) // 12)), str(count * 4)], widths=48, align=["left", "right", "right", "right"])
+        p.software_columns([pizza_type, str(count), str(math.ceil((count * 4) / 12)), str(count * 4)], widths=48, align=["left", "right", "right", "right"])
     p.ln()
     p.text("Total: " + str(sum(pizza_counts.values())))
 
@@ -81,7 +83,7 @@ def print_pizza_summary(pizza_counts: dict[str, int], dietary_counts: dict[str, 
     p.set(align="left",bold=False,normal_textsize=True)
     p.software_columns(["Pizza Type", "Attendees", "Pizzas", "Slices"], widths=48, align=["left", "right", "right", "right"])
     for pizza_type, count in fasting_counts.items():
-        p.software_columns([pizza_type, str(count), str(math.ceil((count * 4) // 12)), str(count * 4)], widths=48, align=["left", "right", "right", "right"])
+        p.software_columns([pizza_type, str(count), str(math.ceil((count * 4) / 12)), str(count * 4)], widths=48, align=["left", "right", "right", "right"])
 
     p.text("Total: " + str(sum(fasting_counts.values())))
 
@@ -100,10 +102,8 @@ def print_pizza_summary(pizza_counts: dict[str, int], dietary_counts: dict[str, 
     last_print_time = datetime.datetime.now()
 
 def print_pass(name_image: Union[str, Image.Image], pronouns_image: Union[str, Image.Image], reference: str, ticket_type: str, slug: str):
+    # No print delay check on badges or tokens: skipping one would leave an attendee without it
     global last_print_time
-    if not can_print():
-        print("Print canceled: Too soon since last print.")
-        return
     p.linedisplay_clear()
     p.image("assets/birminghack-logo-raster-bw-rs.png",center=True)
     p.ln()
@@ -132,9 +132,6 @@ def print_pass(name_image: Union[str, Image.Image], pronouns_image: Union[str, I
 
 def print_food(issued_to: str, pizza_type: str, group: str, d_req: Optional[str] = None):
     global last_print_time
-    if not can_print():
-        print("Print canceled: Too soon since last print.")
-        return
     p.linedisplay_clear()
     p.ln()
     p.set(align="center",bold=True,custom_size=True,width=3,height=3,smooth=True)

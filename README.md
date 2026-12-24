@@ -86,7 +86,7 @@ The application will query Tito, map the responses, and open the camera feed.
 
 ### Scanning Codes
 
-Hold a code up to the camera, then take it away as soon as the result appears. A code left in view is scanned again after about 4 seconds, which checks the attendee back out.
+Hold a code up to the camera, then take it away as soon as the result appears. A code left in view is scanned again about 4 seconds after the result, which checks the attendee back out.
 
 The application supports two code types:
 * Tito Ticket QR Codes: Found in the attendee's ticket email.
@@ -101,9 +101,9 @@ While the camera window is active, use the following keys to operate the applica
 * `d`: Print the dietary requirement summary report.
 * `c`: Print the checked-in capacity summary report.
 * `s`: Print a generic security badge.
-* `r`: Enable reprint mode. The next scanned ticket will reprint the badge and food token (if applicable). Note: The scan will still process normally after printing, meaning it will also toggle their entry/exit or registration state.
+* `r`: Turn reprint mode on, or off again. `REPRINT MODE` shows on the camera window while it is on. The next valid scan reprints the badge and pizza token (if applicable) and shows `REPRINTED`. It does not register the attendee or change their entry/exit state. If the attendee has not registered yet, nothing prints and the screen shows `NOT REGISTERED`. Scan them again to register them as normal.
 
-Printer Rate Limiting: The printer enforces a strict 3-second minimum interval between print requests. If a scan or command attempts to print before 3 seconds have passed, the new print job is immediately canceled and ignored (it is not queued). 
+Printer Rate Limiting: The `p`, `d`, `c` and `s` keys do nothing if pressed within 3 seconds of the last print (the print job is canceled, not queued). Badges and pizza tokens from scans always print. 
 
 ## Asset Management
 

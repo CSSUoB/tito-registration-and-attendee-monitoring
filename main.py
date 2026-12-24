@@ -15,6 +15,8 @@ import imggen
 load_dotenv()
 
 # --- Configuration ---
+PIZZA_GROUP_SIZE: int = 10
+
 REG_SLUG: str = os.getenv("TITO_REGISTRATION_LIST_SLUG", "")
 EE_SLUG: str = os.getenv("TITO_CHECKIN_LIST_SLUG", "")
 
@@ -62,6 +64,7 @@ class Ticket:
     fasting: bool = False
     dietary_reqs: Optional[str] = None
     student_id: Optional[str] = None
+    pizza_group: Optional[int] = None
 
     @property
     def is_checked_in(self) -> bool:
@@ -77,10 +80,15 @@ class AttendeeTracker:
         self.last_scan_time: float = 0
         self.scan_cooldown: int = 4
         
-        self.group: int = 1
-        self.serial: int = 1
+        self.pizza_count: int = 0  # registered attendees with a pizza preference
 
         self.reprint: bool = False
+
+    def mark_registered(self, ticket: Ticket) -> None:
+        ticket.has_registered = True
+        if ticket.pizza_pref:
+            ticket.pizza_group = self.pizza_count // PIZZA_GROUP_SIZE + 1
+            self.pizza_count += 1
 
     def initialize_data(self) -> None:
         print("Fetching tickets from Tito...")
@@ -173,11 +181,13 @@ class AttendeeTracker:
         try:
             reg_response = requests.get(f"{REG_BASE_URL}/checkins", headers=HEADERS)
             reg_response.raise_for_status()
-            for checkin in reg_response.json():
+            # Replay registrations in order, so pizza groups carry on after a restart
+            self.pizza_count = 0
+            for checkin in sorted(reg_response.json(), key=lambda c: c.get("created_at") or ""):
                 if not checkin.get("deleted_at"):
                     t_id = checkin.get("ticket_id")
-                    if t_id and t_id in self.tickets_by_id:
-                        self.tickets_by_id[t_id].has_registered = True
+                    if t_id and t_id in self.tickets_by_id and not self.tickets_by_id[t_id].has_registered:
+                        self.mark_registered(self.tickets_by_id[t_id])
             reg_count = sum(1 for t in self.tickets_by_slug.values() if t.has_registered)
             print(f"Synced {reg_count} existing registrations (Badges printed).")
         except requests.RequestException as e:
@@ -218,6 +228,9 @@ class AttendeeTracker:
         
         if self.reprint:
             self.reprint = False
+            if not ticket.has_registered:
+                print(f"{ticket.name} has not registered yet, so there is nothing to reprint.")
+                return f"NOT REGISTERED: {ticket.name}"
             try:
                 printer.print_pass(
                     imggen.name(ticket.name), 
@@ -230,10 +243,11 @@ class AttendeeTracker:
                     printer.print_food(
                         ticket.name, 
                         ticket.pizza_pref, 
-                        str(self.group), 
+                        str(ticket.pizza_group), 
                         ticket.dietary_reqs
                     )
                 print(f"Reprinted pass for {ticket.name}.")
+                return f"REPRINTED: {ticket.name}"
             except Exception as e:
                 print(f"Printer error during reprint: {e}")
                 return "REPRINT ERROR"
@@ -246,7 +260,7 @@ class AttendeeTracker:
             payload = {"checkin": {"ticket_reference": ticket.reference}}
             try:
                 requests.post(url, headers=HEADERS, json=payload).raise_for_status()
-                ticket.has_registered = True
+                self.mark_registered(ticket)
                 status = "REGISTERED & "
 
                 try:
@@ -262,13 +276,9 @@ class AttendeeTracker:
                         printer.print_food(
                             ticket.name, 
                             ticket.pizza_pref, 
-                            str(self.group), 
+                            str(ticket.pizza_group), 
                             ticket.dietary_reqs
                         )
-                        self.serial += 1
-                        if self.serial % 10 == 0:
-                            self.group += 1
-                            print(f"Incrementing pizza group to {self.group}")
                     else:
                         print(f"No pizza preference found for {ticket.name}! Skipping food token.")
                             
@@ -355,6 +365,16 @@ class AttendeeTracker:
         printer.print_checked_in_summary(summary)
 
 
+def show_frame(frame: np.ndarray, reprint: bool) -> None:
+    if reprint:
+        frame = frame.copy()
+        label = "REPRINT MODE (press r to cancel)"
+        (text_w, _), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
+        cv2.rectangle(frame, (25, 70), (35 + text_w, 105), (0, 0, 0), -1)
+        cv2.putText(frame, label, (30, 95), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 165, 255), 2)
+    cv2.imshow("Tito Live Check-in Scanner", frame)
+
+
 def main() -> None:
     tracker = AttendeeTracker()
     tracker.initialize_data()
@@ -396,8 +416,8 @@ def main() -> None:
             continue
 
         if key == ord("r"):
-            print("Enabling reprint mode for next scan...")
-            tracker.reprint = True
+            tracker.reprint = not tracker.reprint
+            print("Enabling reprint mode for next scan..." if tracker.reprint else "Reprint mode canceled.")
             continue
 
         if key == ord("c"):
@@ -408,7 +428,7 @@ def main() -> None:
         current_time = time.time()
 
         if current_time < freeze_until and frozen_frame is not None:
-            cv2.imshow("Tito Live Check-in Scanner", frozen_frame)
+            show_frame(frozen_frame, tracker.reprint)
             continue
 
         decoded_objects = zxingcpp.read_barcodes(frame)
@@ -420,6 +440,7 @@ def main() -> None:
                 continue
 
             message = tracker.process_qr_code(qr_data)
+            current_time = time.time()  # start the cooldown and freeze from the result, not the scan
             tracker.last_scan_time = current_time
 
             p = obj.position
@@ -432,7 +453,8 @@ def main() -> None:
             pts = pts.reshape((-1, 1, 2))
             cv2.polylines(frame, [pts], True, (255, 0, 0), 3)
 
-            color = (0, 0, 255) if "OUT" in message or "ERROR" in message else (0, 255, 0)
+            is_red = any(word in message for word in ("OUT", "ERROR", "INVALID", "REQUIRED", "NOT REGISTERED"))
+            color = (0, 0, 255) if is_red else (0, 255, 0)
             (text_w, text_h), _ = cv2.getTextSize(message, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
             cv2.rectangle(frame, (25, 25), (35 + text_w, 60), (0, 0, 0), -1)
             cv2.putText(frame, message, (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
@@ -442,7 +464,7 @@ def main() -> None:
             break 
 
         if current_time >= freeze_until:
-            cv2.imshow("Tito Live Check-in Scanner", frame)
+            show_frame(frame, tracker.reprint)
 
     cap.release()
     cv2.destroyAllWindows()
