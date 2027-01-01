@@ -24,9 +24,9 @@ Use Linux. With a default install on Windows, the application crashes on startup
 
 The application requires `git` to install version-controlled dependencies from GitHub. Ensure `git` (and standard build essentials, if required by your operating system) is installed on your machine before proceeding.
 
-Install the required Python packages using a virtual environment:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then install the required Python version and packages:
 
-    pip install -r requirements.txt
+    uv sync
 
 Linux USB Permissions: The application requires direct access to USB ports to communicate with the printer. Add your user to the `lp` and `plugdev` groups using the following commands, then log out and log back in:
 
@@ -80,7 +80,7 @@ Agreement Enforcement: The application will deny entry to any attendee whose res
 
 Run the application:
 
-    python main.py
+    uv run main.py
 
 The application will query Tito, map the responses, and open the camera feed. 
 
@@ -104,6 +104,14 @@ While the camera window is active, use the following keys to operate the applica
 * `r`: Turn reprint mode on, or off again. `REPRINT MODE` shows on the camera window while it is on. The next valid scan reprints the badge and pizza token (if applicable) and shows `REPRINTED`. It does not register the attendee or change their entry/exit state. If the attendee has not registered yet, nothing prints and the screen shows `NOT REGISTERED`. Scan them again to register them as normal.
 
 Printer Rate Limiting: The `p`, `d`, `c` and `s` keys do nothing if pressed within 3 seconds of the last print (the print job is canceled, not queued). Badges and pizza tokens from scans always print. 
+
+## Development
+
+CI runs these checks on every pull request:
+
+    uv run ruff check
+    uv run ruff format --check
+    uv run mypy
 
 ## Asset Management
 

@@ -1,0 +1,72 @@
+[project]
+name = "tito-registration-and-attendee-monitoring"
+version = "0.1.0"
+requires-python = "==3.15.*"
+dependencies = [
+    # Camera & Scanning
+    "opencv-python",
+    "requests",
+    "python-dotenv",
+    "zxing-cpp",
+    # Config & Image Generation
+    "strictyaml",
+    "pillow",
+    "python-barcode",
+    "qrcode",
+    # Printer & USB
+    "pyusb",
+    "python-escpos",
+    # Audio
+    "playsound3",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5",
+    "ruff>=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+python-escpos = { git = "https://github.com/python-escpos/python-escpos.git", rev = "7ec59c41a277b594242ee4564df069e8e4356d8e" }
+
+[tool.mypy]
+files = ["."]
+strict = true
+disallow_any_decorated = true
+disallow_any_explicit = true
+disallow_any_unimported = true
+strict_equality_for_none = true
+warn_unreachable = true
+enable_error_code = [
+    "deprecated",
+    "explicit-override",
+    "ignore-without-code",
+    "mutable-override",
+    "possibly-undefined",
+    "redundant-expr",
+    "redundant-self",
+    "truthy-bool",
+    "truthy-iterable",
+    "unused-awaitable",
+]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "C901",    # Complexity limits
+    "PLR0911",
+    "PLR0912",
+    "PLR0915",
+    "COM812",  # Clashes with the formatter
+    "CPY",     # Copyright headers
+    "D",       # Docstrings
+    "DTZ005",  # Badges show local time
+    "PLW0603", # printer.py keeps its state in globals
+    "T201",    # The app talks to the operator with print
+]
