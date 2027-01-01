@@ -373,8 +373,8 @@ wheels = [
 
 [[package]]
 name = "python-escpos"
-version = "3.2.dev31+g7ec59c41a"
-source = { git = "https://github.com/python-escpos/python-escpos.git?rev=7ec59c41a277b594242ee4564df069e8e4356d8e#7ec59c41a277b594242ee4564df069e8e4356d8e" }
+version = "3.1"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "appdirs" },
     { name = "argcomplete" },
@@ -385,6 +385,10 @@ dependencies = [
     { name = "qrcode" },
     { name = "setuptools" },
     { name = "six" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b5/e8/dbcaca6c9db8d133e3a2fc36982f20bb0bdc9bdc9e04a540b231dd75b2d1/python-escpos-3.1.tar.gz", hash = "sha256:31240cdd43a6d3371c2c536f8dec02f31bf68ee967cd2edb255a94cf67295ac0", size = 199540, upload-time = "2023-12-17T22:06:03.643Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/88/5e/def5f834b900d98c4c6477469b4e0cd1147d7158ddffcddac6904ec53f6e/python_escpos-3.1-py3-none-any.whl", hash = "sha256:d9aec8c50b106ca83aaf0781e2bd38a02c82ab206cb6d673241db5252438c73e", size = 69350, upload-time = "2023-12-17T22:06:01.048Z" },
 ]
 
 [[package]]
@@ -545,7 +549,7 @@ requires-dist = [
     { name = "playsound3" },
     { name = "python-barcode" },
     { name = "python-dotenv" },
-    { name = "python-escpos", git = "https://github.com/python-escpos/python-escpos.git?rev=7ec59c41a277b594242ee4564df069e8e4356d8e" },
+    { name = "python-escpos" },
     { name = "pyusb" },
     { name = "qrcode" },
     { name = "requests" },

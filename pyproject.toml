@@ -29,9 +29,6 @@ dev = [
 [tool.uv]
 package = false
 
-[tool.uv.sources]
-python-escpos = { git = "https://github.com/python-escpos/python-escpos.git", rev = "7ec59c41a277b594242ee4564df069e8e4356d8e" }
-
 [tool.mypy]
 files = ["."]
 strict = true

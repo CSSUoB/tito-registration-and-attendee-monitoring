@@ -1,11 +1,14 @@
 import datetime as dt
 import math
+import textwrap
+from itertools import zip_longest
 
 from escpos.printer import Dummy, Usb  # type: ignore[import-untyped]
 lazy from PIL import Image
 
 last_print_time: dt.datetime = dt.datetime.now() - dt.timedelta(seconds=10)
 print_delay_seconds: int = 3
+LINE_WIDTH: int = 48  # characters per line at normal text size
 
 p = Dummy()
 
@@ -17,6 +20,15 @@ def can_print() -> bool:
 def init_printer(vendor_id: int, product_id: int) -> None:
     global p
     p = Usb(vendor_id, product_id, 0, profile="TM-P80")
+
+
+def print_columns(items: list[str], align: list[str]) -> None:
+    """Print items side by side in equal columns, wrapping long text and cutting words wider than a column."""
+    width = LINE_WIDTH // len(items)
+    columns = [textwrap.wrap(item, width, break_long_words=False) for item in items]
+    for row in zip_longest(*columns, fillvalue=""):
+        cells = [cell if len(cell) <= width else cell[: width - 1] + "." for cell in row]
+        p.textln("".join(c.rjust(width) if a == "right" else c.ljust(width) for c, a in zip(cells, align, strict=True)))
 
 
 def test_print() -> None:
@@ -42,7 +54,7 @@ def print_dietary_summary(dietary_counts: list[tuple[str, str, str]]) -> None:
 
     for name, dietary, pizza in dietary_counts:
         p.set(align="left", bold=False, normal_textsize=True)
-        p.software_columns([name, dietary, pizza], widths=48, align=["left", "left", "right"])
+        print_columns([name, dietary, pizza], align=["left", "left", "right"])
 
     p.set(bold=False, normal_textsize=True)
     p.textln("Printed: " + dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -66,15 +78,11 @@ def print_pizza_summary(
     p.textln("Summary (Totals)")
     p.ln()
     p.set(align="left", bold=False, normal_textsize=True)
-    p.software_columns(
-        ["Pizza Type", "Attendees", "Pizzas", "Slices"], widths=48, align=["left", "right", "right", "right"]
-    )
+    print_columns(["Pizza Type", "Attendees", "Pizzas", "Slices"], align=["left", "right", "right", "right"])
     for pizza_type, count in total_counts.items():
         # Add the two sections' pizzas, as fasting and non-fasting are ordered separately
         pizzas = sum(math.ceil((counts.get(pizza_type, 0) * 4) / 12) for counts in (pizza_counts, fasting_counts))
-        p.software_columns(
-            [pizza_type, str(count), str(pizzas), str(count * 4)], widths=48, align=["left", "right", "right", "right"]
-        )
+        print_columns([pizza_type, str(count), str(pizzas), str(count * 4)], align=["left", "right", "right", "right"])
     p.ln()
     p.text("Total: " + str(sum(total_counts.values())))
     p.ln()
@@ -82,13 +90,10 @@ def print_pizza_summary(
     p.set(align="center", bold=True, custom_size=True, width=2, height=2)
     p.textln("Summary (Non-Fasting)")
     p.set(align="left", bold=False, normal_textsize=True)
-    p.software_columns(
-        ["Pizza Type", "Attendees", "Pizzas", "Slices"], widths=48, align=["left", "right", "right", "right"]
-    )
+    print_columns(["Pizza Type", "Attendees", "Pizzas", "Slices"], align=["left", "right", "right", "right"])
     for pizza_type, count in pizza_counts.items():
-        p.software_columns(
+        print_columns(
             [pizza_type, str(count), str(math.ceil((count * 4) / 12)), str(count * 4)],
-            widths=48,
             align=["left", "right", "right", "right"],
         )
     p.ln()
@@ -100,13 +105,10 @@ def print_pizza_summary(
     p.text("Fasting Summary")
     p.ln()
     p.set(align="left", bold=False, normal_textsize=True)
-    p.software_columns(
-        ["Pizza Type", "Attendees", "Pizzas", "Slices"], widths=48, align=["left", "right", "right", "right"]
-    )
+    print_columns(["Pizza Type", "Attendees", "Pizzas", "Slices"], align=["left", "right", "right", "right"])
     for pizza_type, count in fasting_counts.items():
-        p.software_columns(
+        print_columns(
             [pizza_type, str(count), str(math.ceil((count * 4) / 12)), str(count * 4)],
-            widths=48,
             align=["left", "right", "right", "right"],
         )
 
@@ -119,7 +121,7 @@ def print_pizza_summary(
     p.ln()
     p.set(align="left", bold=False, normal_textsize=True)
     for dietary_req, count in dietary_counts.items():
-        p.software_columns([dietary_req, str(count)], widths=48, align=["left", "right"])
+        print_columns([dietary_req, str(count)], align=["left", "right"])
 
     p.set(bold=False, normal_textsize=True)
     p.textln("Printed: " + dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -142,8 +144,8 @@ def print_pass(
     p.ln()
     p.qr(slug, size=10, center=True)
     p.set(align="left", bold=True, normal_textsize=True)
-    p.software_columns(["Reference", reference], widths=48, align=["left", "right"])
-    p.software_columns(["Type", ticket_type], widths=48, align=["left", "right"])
+    print_columns(["Reference", reference], align=["left", "right"])
+    print_columns(["Type", ticket_type], align=["left", "right"])
     p.set(align="left", bold=False, normal_textsize=True)
     p.ln()
     p.textln("By attending this event you agree to the")
@@ -171,9 +173,9 @@ def print_food(issued_to: str, pizza_type: str, group: str, d_req: str | None = 
     p.image("assets/pizza.png", center=True)
     p.ln()
     p.set(align="left", bold=True, normal_textsize=True)
-    p.software_columns(["Group", group], widths=48, align=["left", "right"])
-    p.software_columns(["Pizza Type", pizza_type], widths=48, align=["left", "right"])
-    p.software_columns(["Issued To", issued_to], widths=48, align=["left", "right"])
+    print_columns(["Group", group], align=["left", "right"])
+    print_columns(["Pizza Type", pizza_type], align=["left", "right"])
+    print_columns(["Issued To", issued_to], align=["left", "right"])
     p.ln()
     if d_req:
         p.set(align="left", bold=False, custom_size=True, width=2, height=2, invert=True)
@@ -223,7 +225,7 @@ def print_checked_in_summary(summary: dict[str, dict[str, int]]) -> None:
         p.textln(category)
         p.set(align="left", bold=False, normal_textsize=True)
         for item, count in counts.items():
-            p.software_columns([item, str(count)], widths=48, align=["left", "right"])
+            print_columns([item, str(count)], align=["left", "right"])
             if "checked_in" in item:
                 total_checked_in += count
         p.ln()

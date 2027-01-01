@@ -20,9 +20,7 @@ The application tracks two attendee states using two separate Tito check-in list
 
 ### 1. Install Dependencies
 
-Use Linux. With a default install on Windows, the application crashes on startup because the pinned `python-escpos` version relies on a symbolic link that Git for Windows does not create by default.
-
-The application requires `git` to install version-controlled dependencies from GitHub. Ensure `git` (and standard build essentials, if required by your operating system) is installed on your machine before proceeding.
+Use Linux. The application starts on Windows, but printing there is not supported yet.
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then install the required Python version and packages:
 
