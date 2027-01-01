@@ -110,6 +110,7 @@ Printer Rate Limiting: The `p`, `d`, `c` and `s` keys do nothing if pressed with
 CI runs these checks on every pull request:
 
     uv run ruff check
+    uv run ruff format --check
     uv run mypy
 
 ## Asset Management

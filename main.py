@@ -2,13 +2,14 @@ import os
 import sys
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
-import cv2  # type: ignore
+import cv2
 import numpy as np
 import requests
-import zxingcpp  # type: ignore
+import zxingcpp
 from dotenv import load_dotenv
-from strictyaml import load  # type: ignore
+from strictyaml import load  # type: ignore[import-untyped]
 
 import imggen
 import printer
@@ -17,6 +18,7 @@ load_dotenv()
 
 # --- Configuration ---
 PIZZA_GROUP_SIZE: int = 10
+REQUEST_TIMEOUT: int = 10  # seconds
 
 REG_SLUG: str = os.getenv("TITO_REGISTRATION_LIST_SLUG", "")
 EE_SLUG: str = os.getenv("TITO_CHECKIN_LIST_SLUG", "")
@@ -40,12 +42,8 @@ HEADERS: dict[str, str] = {
 
 # Load Printer Configuration
 try:
-    with open("config.yaml", "r") as f:
-        config = load(f.read()).data
-    printer.init_printer(
-        int(config['printer']['maj'], 16), 
-        int(config['printer']['min'], 16)
-    )
+    config = load(Path("config.yaml").read_text()).data
+    printer.init_printer(int(config["printer"]["maj"], 16), int(config["printer"]["min"], 16))
     # printer.test_print()
 except Exception as e:  # noqa: BLE001
     print(f"Warning: Could not initialize printer. Check config.yaml and USB. Error: {e}")
@@ -80,7 +78,7 @@ class AttendeeTracker:
         self.huk_agreed_tickets: list[Ticket] = []
         self.last_scan_time: float = 0
         self.scan_cooldown: int = 4
-        
+
         self.pizza_count: int = 0  # registered attendees with a pizza preference
 
         self.reprint: bool = False
@@ -93,10 +91,10 @@ class AttendeeTracker:
 
     def initialize_data(self) -> None:
         print("Fetching tickets from Tito...")
-        
+
         # 1. Fetch all tickets via Check-in API (Needed for rapid scanning)
         try:
-            tickets_response = requests.get(f"{EE_BASE_URL}/tickets", headers=HEADERS)
+            tickets_response = requests.get(f"{EE_BASE_URL}/tickets", headers=HEADERS, timeout=REQUEST_TIMEOUT)
             tickets_response.raise_for_status()
             tickets_data = tickets_response.json()
 
@@ -131,17 +129,21 @@ class AttendeeTracker:
                 "Accept": "application/json",
             }
             try:
-                q_response = requests.get(f"https://api.tito.io/v3/{TITO_ACCOUNT_SLUG}/{TITO_EVENT_SLUG}/questions", headers=core_headers)
+                q_response = requests.get(
+                    f"https://api.tito.io/v3/{TITO_ACCOUNT_SLUG}/{TITO_EVENT_SLUG}/questions",
+                    headers=core_headers,
+                    timeout=REQUEST_TIMEOUT,
+                )
                 q_response.raise_for_status()
                 questions = q_response.json().get("questions", [])
-                
+
                 target_questions = {
-                    'What are your preferred pronouns?': 'pronouns',
-                    'What is your pizza preference?': 'pizza_pref',
-                    'Do you have any dietary restrictions?': 'dietary_reqs',
-                    'What is your Student ID?': 'student_id',
-                    'Are you fasting?': 'fasting',
-                    'Hackathons UK Data Sharing Agreement': 'huk-approval'
+                    "What are your preferred pronouns?": "pronouns",
+                    "What is your pizza preference?": "pizza_pref",
+                    "Do you have any dietary restrictions?": "dietary_reqs",
+                    "What is your Student ID?": "student_id",
+                    "Are you fasting?": "fasting",
+                    "Hackathons UK Data Sharing Agreement": "huk-approval",
                 }
 
                 for q in questions:
@@ -149,38 +151,42 @@ class AttendeeTracker:
                     if q_title in target_questions:
                         q_slug = q.get("slug")
                         attr_name = target_questions[q_title]
-                        
-                        ans_resp = requests.get(f"https://api.tito.io/v3/{TITO_ACCOUNT_SLUG}/{TITO_EVENT_SLUG}/questions/{q_slug}/answers?page[size]=1000", headers=core_headers)
+
+                        ans_resp = requests.get(
+                            f"https://api.tito.io/v3/{TITO_ACCOUNT_SLUG}/{TITO_EVENT_SLUG}/questions/{q_slug}/answers?page[size]=1000",
+                            headers=core_headers,
+                            timeout=REQUEST_TIMEOUT,
+                        )
                         ans_resp.raise_for_status()
-                        
+
                         for ans in ans_resp.json().get("answers", []):
                             t_id = ans.get("ticket_id") or ans.get("ticket", {}).get("id")
                             if t_id and t_id in self.tickets_by_id:
                                 response_text = ans.get("response", "")
-                                if attr_name in ['pronouns', 'pizza_pref', 'dietary_reqs']:
+                                if attr_name in ["pronouns", "pizza_pref", "dietary_reqs"]:
                                     setattr(self.tickets_by_id[t_id], attr_name, response_text)
 
-                                if attr_name == 'student_id' and response_text:
+                                if attr_name == "student_id" and response_text:
                                     clean_id = str(response_text).strip()
                                     self.tickets_by_student_id[clean_id] = self.tickets_by_id[t_id]
 
-                                if attr_name == 'huk-approval' and response_text == 'I agree':
+                                if attr_name == "huk-approval" and response_text == "I agree":
                                     self.huk_agreed_tickets.append(self.tickets_by_id[t_id])
 
-                                if attr_name == 'fasting' and 'yes' in response_text.lower().strip():
+                                if attr_name == "fasting" and "yes" in response_text.lower().strip():
                                     self.tickets_by_id[t_id].fasting = True
-                
+
                 pizza_count = sum(1 for t in self.tickets_by_slug.values() if t.pizza_pref)
                 print(f"Successfully mapped answers for {pizza_count} attendees using Core API.")
                 print(f"HUK Agreement Count: {len(self.huk_agreed_tickets)}")
                 print(f"Fasting Count: {sum(1 for t in self.tickets_by_slug.values() if t.fasting)}")
-                
+
             except requests.RequestException as e:
                 print(f"Failed to fetch answers via Core API: {e}")
 
         # 3. Fetch Registration Check-ins (Permanent Badging State)
         try:
-            reg_response = requests.get(f"{REG_BASE_URL}/checkins", headers=HEADERS)
+            reg_response = requests.get(f"{REG_BASE_URL}/checkins", headers=HEADERS, timeout=REQUEST_TIMEOUT)
             reg_response.raise_for_status()
             # Replay registrations in order, so pizza groups carry on after a restart
             self.pizza_count = 0
@@ -197,7 +203,7 @@ class AttendeeTracker:
 
         # 4. Fetch Entry/Exit Check-ins (Volatile Capacity State)
         try:
-            ee_response = requests.get(f"{EE_BASE_URL}/checkins", headers=HEADERS)
+            ee_response = requests.get(f"{EE_BASE_URL}/checkins", headers=HEADERS, timeout=REQUEST_TIMEOUT)
             ee_response.raise_for_status()
             for checkin in ee_response.json():
                 if not checkin.get("deleted_at"):
@@ -226,7 +232,7 @@ class AttendeeTracker:
             print(f"Attendee {ticket.name} has not agreed to the HUK Data Sharing Agreement. Denying entry.")
             self.initialize_data()
             return "HUK AGREEMENT REQUIRED"
-        
+
         if self.reprint:
             self.reprint = False
             if not ticket.has_registered:
@@ -234,55 +240,46 @@ class AttendeeTracker:
                 return f"NOT REGISTERED: {ticket.name}"
             try:
                 printer.print_pass(
-                    imggen.name(ticket.name), 
-                    imggen.pronouns(ticket.pronouns), 
-                    ticket.reference, 
-                    ticket.ticket_type, 
-                    ticket.slug
+                    imggen.name(ticket.name),
+                    imggen.pronouns(ticket.pronouns),
+                    ticket.reference,
+                    ticket.ticket_type,
+                    ticket.slug,
                 )
                 if ticket.pizza_pref:
-                    printer.print_food(
-                        ticket.name, 
-                        ticket.pizza_pref, 
-                        str(ticket.pizza_group), 
-                        ticket.dietary_reqs
-                    )
-                print(f"Reprinted pass for {ticket.name}.")
-                return f"REPRINTED: {ticket.name}"
+                    printer.print_food(ticket.name, ticket.pizza_pref, str(ticket.pizza_group), ticket.dietary_reqs)
             except Exception as e:  # noqa: BLE001
                 print(f"Printer error during reprint: {e}")
                 return "REPRINT ERROR"
+            else:
+                print(f"Reprinted pass for {ticket.name}.")
+                return f"REPRINTED: {ticket.name}"
 
         # --- 1. HANDLE REGISTRATION (First Time Only) ---
         if not ticket.has_registered:
             print(f"First scan for {ticket.name}. Registering & Printing...")
-            
+
             url = f"{REG_BASE_URL}/checkins"
             payload = {"checkin": {"ticket_reference": ticket.reference}}
             try:
-                requests.post(url, headers=HEADERS, json=payload).raise_for_status()
+                requests.post(url, headers=HEADERS, json=payload, timeout=REQUEST_TIMEOUT).raise_for_status()
                 self.mark_registered(ticket)
                 status = "REGISTERED & "
 
                 try:
                     printer.print_pass(
-                        imggen.name(ticket.name), 
-                        imggen.pronouns(ticket.pronouns), 
-                        ticket.reference, 
-                        ticket.ticket_type, 
-                        ticket.slug
+                        imggen.name(ticket.name),
+                        imggen.pronouns(ticket.pronouns),
+                        ticket.reference,
+                        ticket.ticket_type,
+                        ticket.slug,
                     )
 
                     if ticket.pizza_pref:
-                        printer.print_food(
-                            ticket.name, 
-                            ticket.pizza_pref, 
-                            str(ticket.pizza_group), 
-                            ticket.dietary_reqs
-                        )
+                        printer.print_food(ticket.name, ticket.pizza_pref, str(ticket.pizza_group), ticket.dietary_reqs)
                     else:
                         print(f"No pizza preference found for {ticket.name}! Skipping food token.")
-                            
+
                 except Exception as e:  # noqa: BLE001
                     print(f"Printer error: {e}")
                     status += "(PRINTER ERROR) "
@@ -296,7 +293,7 @@ class AttendeeTracker:
         if ticket.is_checked_in:
             url = f"{EE_BASE_URL}/checkins/{ticket.checkin_uuid}"
             try:
-                requests.delete(url, headers=HEADERS).raise_for_status()
+                requests.delete(url, headers=HEADERS, timeout=REQUEST_TIMEOUT).raise_for_status()
                 ticket.checkin_uuid = None
                 status += "CHECKED OUT"
             except requests.RequestException as e:
@@ -306,7 +303,7 @@ class AttendeeTracker:
             url = f"{EE_BASE_URL}/checkins"
             payload = {"checkin": {"ticket_reference": ticket.reference}}
             try:
-                response = requests.post(url, headers=HEADERS, json=payload)
+                response = requests.post(url, headers=HEADERS, json=payload, timeout=REQUEST_TIMEOUT)
                 response.raise_for_status()
                 ticket.checkin_uuid = response.json().get("uuid")
                 status += "CHECKED IN"
@@ -317,7 +314,7 @@ class AttendeeTracker:
         checked_in_count = sum(1 for t in self.tickets_by_slug.values() if t.is_checked_in)
         print(f"[{status}] {ticket.name} ({ticket.reference}) - Inside: {checked_in_count}")
         return f"{status}: {ticket.name}"
-    
+
     def print_pizza_data(self) -> None:
         pizza_summary: dict[str, int] = {}
         fasting_pizza_summary: dict[str, int] = {}
@@ -336,7 +333,6 @@ class AttendeeTracker:
             if ticket.has_registered and ticket.pizza_pref and ticket.fasting:
                 fasting_pizza_summary[ticket.pizza_pref] = fasting_pizza_summary.get(ticket.pizza_pref, 0) + 1
 
-
         # add totals
         for pizza_type in set(pizza_summary.keys()).union(fasting_pizza_summary.keys()):
             total_counts[pizza_type] = pizza_summary.get(pizza_type, 0) + fasting_pizza_summary.get(pizza_type, 0)
@@ -345,14 +341,15 @@ class AttendeeTracker:
 
     def print_dietary(self) -> None:
         # print the attendee name, their dietary requirement and pizza preference, we do not need a count
-        dietary_list: list[tuple[str, str, str]] = []
-        for ticket in self.tickets_by_slug.values():
-            if ticket.has_registered and ticket.dietary_reqs and ticket.pizza_pref:
-                dietary_list.append((ticket.name, ticket.dietary_reqs, ticket.pizza_pref))
+        dietary_list = [
+            (ticket.name, ticket.dietary_reqs, ticket.pizza_pref)
+            for ticket in self.tickets_by_slug.values()
+            if ticket.has_registered and ticket.dietary_reqs and ticket.pizza_pref
+        ]
 
         printer.print_dietary_summary(dietary_list)
 
-    def print_checked_in(self) -> None: 
+    def print_checked_in(self) -> None:
         # print ticket type, number registered, number checked in
         summary: dict[str, dict[str, int]] = {}
         for ticket in self.tickets_by_slug.values():
@@ -366,7 +363,7 @@ class AttendeeTracker:
         printer.print_checked_in_summary(summary)
 
 
-def show_frame(frame: np.ndarray, reprint: bool) -> None:
+def show_frame(frame: cv2.typing.MatLike, *, reprint: bool) -> None:
     if reprint:
         frame = frame.copy()
         label = "REPRINT MODE (press r to cancel)"
@@ -429,7 +426,7 @@ def main() -> None:
         current_time = time.time()
 
         if current_time < freeze_until and frozen_frame is not None:
-            show_frame(frozen_frame, tracker.reprint)
+            show_frame(frozen_frame, reprint=tracker.reprint)
             continue
 
         decoded_objects = zxingcpp.read_barcodes(frame)
@@ -445,14 +442,17 @@ def main() -> None:
             tracker.last_scan_time = current_time
 
             p = obj.position
-            pts = np.array([
-                [p.top_left.x, p.top_left.y],
-                [p.top_right.x, p.top_right.y],
-                [p.bottom_right.x, p.bottom_right.y],
-                [p.bottom_left.x, p.bottom_left.y]
-            ], np.int32)
+            pts = np.array(
+                [
+                    [p.top_left.x, p.top_left.y],
+                    [p.top_right.x, p.top_right.y],
+                    [p.bottom_right.x, p.bottom_right.y],
+                    [p.bottom_left.x, p.bottom_left.y],
+                ],
+                np.int32,
+            )
             pts = pts.reshape((-1, 1, 2))
-            cv2.polylines(frame, [pts], True, (255, 0, 0), 3)
+            cv2.polylines(frame, [pts], isClosed=True, color=(255, 0, 0), thickness=3)
 
             is_red = any(word in message for word in ("OUT", "ERROR", "INVALID", "REQUIRED", "NOT REGISTERED"))
             color = (0, 0, 255) if is_red else (0, 255, 0)
@@ -462,10 +462,10 @@ def main() -> None:
 
             frozen_frame = frame.copy()
             freeze_until = current_time + freeze_duration
-            break 
+            break
 
         if current_time >= freeze_until:
-            show_frame(frame, tracker.reprint)
+            show_frame(frame, reprint=tracker.reprint)
 
     cap.release()
     cv2.destroyAllWindows()

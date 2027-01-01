@@ -23,5 +23,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check --output-format=github
         if: ${{ !cancelled() }}
+      - run: uv run ruff format --check
+        if: ${{ !cancelled() }}
       - run: uv run mypy
         if: ${{ !cancelled() }}
