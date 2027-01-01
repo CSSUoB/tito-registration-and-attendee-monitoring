@@ -31,24 +31,35 @@ Linux USB Permissions: The application requires direct access to USB ports to co
     sudo usermod -aG lp $USER
     sudo usermod -aG plugdev $USER
 
+Windows USB Driver: Windows normally keeps USB printers to itself, so the application cannot connect to one until you change its driver to WinUSB. Use [Zadig](https://zadig.akeo.ie/), a free tool, to do this once on each Windows computer. You need administrator rights.
+
+1. Plug in the printer and turn it on. Unplug any other USB devices you do not need.
+2. Download Zadig and run it. It does not need installing.
+3. Select Options, then List All Devices.
+4. Select the printer from the drop-down list. Check that it really is the printer, because changing the driver of another device, such as a keyboard, stops that device working.
+5. Write down the two codes next to USB ID. You need them in the next section.
+6. To the right of the green arrow, select WinUSB. Then click Replace Driver and wait for it to finish.
+
+Things to know about the WinUSB driver:
+
+* Other programs on that computer cannot print to this printer while it uses WinUSB. Other printers are not affected.
+* Windows may change the driver back after a restart, an update or unplugging the printer. Print a test badge before each event.
+* If the terminal shows `Operation not supported or unimplemented on this platform` when printing, the printer is not using WinUSB. Follow the steps again.
+* To go back to the original driver, open Device Manager, right-click the printer and select Uninstall device. Tick the box to remove the driver, click Uninstall, then unplug the printer and plug it back in.
+
 ### 2. Printer Configuration
 
-Create a `config.yaml` file in the root directory.
+Create a `config.yaml` file in the root directory. Add your printer's USB Vendor ID (`maj`) and Product ID (`min`) in hexadecimal format, starting with `0x`.
 
-On Linux, add your printer's USB Vendor ID (`maj`) and Product ID (`min`) in hexadecimal format. Use the `lsusb` command in the terminal to find these values.
+* On Linux, use the `lsusb` command in the terminal to find these values.
+* On Windows, use the two USB ID codes from Zadig. The first is `maj` and the second is `min`. For example, `04B8 0202` becomes `0x04b8` and `0x0202`.
+
+The file should look like this:
 
     # config.yaml
     printer:
       maj: "0x04b8"  # Epson Vendor ID example
       min: "0x0202"  # Product ID example
-
-On Windows, install the printer's Windows driver, then add the printer's name exactly as shown in Settings > Bluetooth & devices > Printers & scanners:
-
-    # config.yaml
-    printer:
-      name: "EPSON TM-P80"
-
-If the printer is off or unplugged, Windows may hold the printout in its queue and the application will not show an error. The printout comes out once the printer is back, so check the queue before reprinting.
 
 ### 3. Tito API Configuration
 

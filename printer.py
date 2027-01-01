@@ -1,13 +1,17 @@
 import datetime as dt
 import math
+import sys
 import textwrap
 from functools import partial, wraps
 from itertools import zip_longest
 from typing import Protocol
 lazy from collections.abc import Callable
 
-from escpos.printer import Dummy, Usb, Win32Raw  # type: ignore[import-untyped]
+from escpos.printer import Dummy, Usb  # type: ignore[import-untyped]
 lazy from PIL import Image
+
+if sys.platform == "win32":
+    import libusb_package
 
 PROFILE: str = "TM-P80"
 
@@ -32,15 +36,10 @@ def can_print() -> bool:
 
 def init_printer(vendor_id: int, product_id: int) -> None:
     global connect
-    connect = partial(Usb, vendor_id, product_id, 0, profile=PROFILE)
-
-
-def init_windows_printer(name: str) -> None:
-    global connect
-    connect = partial(Win32Raw, name, profile=PROFILE)
-    if name not in Win32Raw(name).printers:
-        msg = f"Windows has no printer called {name!r}"
-        raise ValueError(msg)
+    usb_args: dict[str, object] = {}
+    if sys.platform == "win32":
+        usb_args["backend"] = libusb_package.get_libusb1_backend()  # Windows does not come with libusb
+    connect = partial(Usb, vendor_id, product_id, usb_args, profile=PROFILE)
 
 
 def send(data: bytes) -> None:
@@ -54,10 +53,7 @@ def send(data: bytes) -> None:
     except Exception:
         printer.close()
         raise
-    if isinstance(printer, Win32Raw):
-        printer.close()  # Windows only finishes a print job when it is closed
-    else:
-        connection = printer  # reconnecting resets a USB printer, which could cut off the last printout
+    connection = printer  # stay connected, as reconnecting can reset the printer and cut off the last printout
 
 
 def print_job[**P](build: Callable[P, None]) -> Callable[P, None]:

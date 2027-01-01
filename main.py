@@ -43,10 +43,7 @@ HEADERS: dict[str, str] = {
 # Load Printer Configuration
 try:
     config = load(Path("config.yaml").read_text()).data
-    if config["printer"].get("name"):
-        printer.init_windows_printer(config["printer"]["name"])
-    else:
-        printer.init_printer(int(config["printer"]["maj"], 16), int(config["printer"]["min"], 16))
+    printer.init_printer(int(config["printer"]["maj"], 16), int(config["printer"]["min"], 16))
 except Exception as e:  # noqa: BLE001
     print(f"Warning: Could not initialize printer. Check config.yaml and USB. Error: {e}")
 
