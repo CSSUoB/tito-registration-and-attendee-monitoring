@@ -44,7 +44,6 @@ HEADERS: dict[str, str] = {
 try:
     config = load(Path("config.yaml").read_text()).data
     printer.init_printer(int(config["printer"]["maj"], 16), int(config["printer"]["min"], 16))
-    # printer.test_print()
 except Exception as e:  # noqa: BLE001
     print(f"Warning: Could not initialize printer. Check config.yaml and USB. Error: {e}")
 

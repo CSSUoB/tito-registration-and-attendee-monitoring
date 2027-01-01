@@ -67,8 +67,6 @@ ignore = [
     "CPY",     # Copyright headers
     "D",       # Docstrings
     "DTZ005",  # Badges show local time
-    "ERA",     # Commented-out code
     "PLW0603", # printer.py keeps its state in globals
-    "Q",       # Quotes are left to the formatter
     "T201",    # The app talks to the operator with print
 ]
