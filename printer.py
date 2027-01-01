@@ -1,8 +1,8 @@
-from PIL import Image
-from escpos.printer import Usb, Dummy  # type: ignore
-from typing import Optional, Union
-import math
 import datetime
+import math
+
+from escpos.printer import Dummy, Usb  # type: ignore
+from PIL import Image
 
 last_print_time: datetime.datetime = datetime.datetime.now() - datetime.timedelta(seconds=10)
 print_delay_seconds: int = 3
@@ -10,7 +10,6 @@ print_delay_seconds: int = 3
 p = Dummy()
 
 def can_print() -> bool:
-    global last_print_time
     return (datetime.datetime.now() - last_print_time).total_seconds() >= print_delay_seconds
 
 def init_printer(maj: int, min: int):
@@ -101,7 +100,7 @@ def print_pizza_summary(pizza_counts: dict[str, int], dietary_counts: dict[str, 
     p.cut()
     last_print_time = datetime.datetime.now()
 
-def print_pass(name_image: Union[str, Image.Image], pronouns_image: Union[str, Image.Image], reference: str, ticket_type: str, slug: str):
+def print_pass(name_image: str | Image.Image, pronouns_image: str | Image.Image, reference: str, ticket_type: str, slug: str):
     # No print delay check on badges or tokens: skipping one would leave an attendee without it
     global last_print_time
     p.linedisplay_clear()
@@ -130,7 +129,7 @@ def print_pass(name_image: Union[str, Image.Image], pronouns_image: Union[str, I
     p.cut()
     last_print_time = datetime.datetime.now()
 
-def print_food(issued_to: str, pizza_type: str, group: str, d_req: Optional[str] = None):
+def print_food(issued_to: str, pizza_type: str, group: str, d_req: str | None = None):
     global last_print_time
     p.linedisplay_clear()
     p.ln()

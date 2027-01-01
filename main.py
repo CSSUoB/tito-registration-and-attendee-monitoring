@@ -1,16 +1,17 @@
 import os
 import sys
 import time
-import cv2  # type: ignore
-import requests
-from dotenv import load_dotenv
-import zxingcpp  # type: ignore
 from dataclasses import dataclass
-from typing import Optional
-from strictyaml import load  # type: ignore
+
+import cv2  # type: ignore
 import numpy as np
-import printer
+import requests
+import zxingcpp  # type: ignore
+from dotenv import load_dotenv
+from strictyaml import load  # type: ignore
+
 import imggen
+import printer
 
 load_dotenv()
 
@@ -46,7 +47,7 @@ try:
         int(config['printer']['min'], 16)
     )
     # printer.test_print()
-except Exception as e:
+except Exception as e:  # noqa: BLE001
     print(f"Warning: Could not initialize printer. Check config.yaml and USB. Error: {e}")
 
 
@@ -56,15 +57,15 @@ class Ticket:
     reference: str
     t_id: int
     name: str
-    checkin_uuid: Optional[str] = None
+    checkin_uuid: str | None = None
     has_registered: bool = False
     ticket_type: str = ""
     pronouns: str = ""
     pizza_pref: str = ""
     fasting: bool = False
-    dietary_reqs: Optional[str] = None
-    student_id: Optional[str] = None
-    pizza_group: Optional[int] = None
+    dietary_reqs: str | None = None
+    student_id: str | None = None
+    pizza_group: int | None = None
 
     @property
     def is_checked_in(self) -> bool:
@@ -248,7 +249,7 @@ class AttendeeTracker:
                     )
                 print(f"Reprinted pass for {ticket.name}.")
                 return f"REPRINTED: {ticket.name}"
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 print(f"Printer error during reprint: {e}")
                 return "REPRINT ERROR"
 
@@ -282,7 +283,7 @@ class AttendeeTracker:
                     else:
                         print(f"No pizza preference found for {ticket.name}! Skipping food token.")
                             
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     print(f"Printer error: {e}")
                     status += "(PRINTER ERROR) "
 
@@ -455,7 +456,7 @@ def main() -> None:
 
             is_red = any(word in message for word in ("OUT", "ERROR", "INVALID", "REQUIRED", "NOT REGISTERED"))
             color = (0, 0, 255) if is_red else (0, 255, 0)
-            (text_w, text_h), _ = cv2.getTextSize(message, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
+            (text_w, _), _ = cv2.getTextSize(message, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
             cv2.rectangle(frame, (25, 25), (35 + text_w, 60), (0, 0, 0), -1)
             cv2.putText(frame, message, (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
 

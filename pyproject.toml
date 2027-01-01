@@ -1,0 +1,41 @@
+[project]
+name = "tito-registration-and-attendee-monitoring"
+version = "0.1.0"
+requires-python = "==3.15.*"
+dependencies = [
+    # Camera & Scanning
+    "opencv-python",
+    "requests",
+    "python-dotenv",
+    "zxing-cpp",
+    # Config & Image Generation
+    "strictyaml",
+    "pillow",
+    "python-barcode",
+    "qrcode",
+    # Printer & USB
+    "pyusb",
+    "python-escpos",
+    # Audio
+    "playsound3",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5",
+    "pytest>=9",
+    "ruff>=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+python-escpos = { git = "https://github.com/python-escpos/python-escpos.git", rev = "7ec59c41a277b594242ee4564df069e8e4356d8e" }
+
+[tool.mypy]
+files = ["."]
+
+[tool.pytest]
+testpaths = ["tests"]
+pythonpath = ["."]

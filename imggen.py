@@ -1,5 +1,6 @@
-from PIL import Image, ImageDraw, ImageFont
 import math
+
+from PIL import Image, ImageDraw, ImageFont
 
 font_bold = ImageFont.truetype("fonts/IosevkaSS08-Bold.ttc", 70, encoding="unic")
 font_norm = ImageFont.truetype("fonts/IosevkaSS08-Regular.ttc", 40, encoding="unic")
@@ -18,7 +19,7 @@ def name(name: str):
 
     if txt_len > MAX_WIDTH:
         wpercent = (MAX_WIDTH / float(img.size[0]))
-        hsize = int((float(img.size[1]) * float(wpercent)))
+        hsize = int(float(img.size[1]) * float(wpercent))
         img = img.resize((MAX_WIDTH, hsize), Image.Resampling.LANCZOS)
 
         new_img = Image.new('RGB', (MAX_WIDTH, 80), (255, 255, 255))
