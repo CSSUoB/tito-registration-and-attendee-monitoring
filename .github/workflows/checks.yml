@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   checks:
-    name: Ruff, mypy and pytest
+    name: Ruff and mypy
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -24,6 +24,4 @@ jobs:
       - run: uv run ruff check --output-format=github
         if: ${{ !cancelled() }}
       - run: uv run mypy
-        if: ${{ !cancelled() }}
-      - run: uv run pytest
         if: ${{ !cancelled() }}

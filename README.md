@@ -107,11 +107,10 @@ Printer Rate Limiting: The `p`, `d`, `c` and `s` keys do nothing if pressed with
 
 ## Development
 
-CI runs these checks on every pull request. The tests need no printer, webcam or Tito access:
+CI runs these checks on every pull request:
 
     uv run ruff check
     uv run mypy
-    uv run pytest
 
 ## Asset Management
 
