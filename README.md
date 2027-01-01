@@ -20,7 +20,7 @@ The application tracks two attendee states using two separate Tito check-in list
 
 ### 1. Install Dependencies
 
-Use Linux. The application starts on Windows, but printing there is not supported yet.
+The application runs on Linux and Windows. Printing on Windows has not been tested with a real printer yet, so print a test badge before relying on it.
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then install the required Python version and packages:
 
@@ -33,12 +33,22 @@ Linux USB Permissions: The application requires direct access to USB ports to co
 
 ### 2. Printer Configuration
 
-Create a `config.yaml` file in the root directory. Add your printer's USB Vendor ID (`maj`) and Product ID (`min`) in hexadecimal format. Use the `lsusb` command in the terminal to find these values.
+Create a `config.yaml` file in the root directory.
+
+On Linux, add your printer's USB Vendor ID (`maj`) and Product ID (`min`) in hexadecimal format. Use the `lsusb` command in the terminal to find these values.
 
     # config.yaml
     printer:
       maj: "0x04b8"  # Epson Vendor ID example
       min: "0x0202"  # Product ID example
+
+On Windows, install the printer's Windows driver, then add the printer's name exactly as shown in Settings > Bluetooth & devices > Printers & scanners:
+
+    # config.yaml
+    printer:
+      name: "EPSON TM-P80"
+
+If the printer is off or unplugged, Windows may hold the printout in its queue and the application will not show an error. The printout comes out once the printer is back, so check the queue before reprinting.
 
 ### 3. Tito API Configuration
 

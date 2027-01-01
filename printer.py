@@ -1,16 +1,29 @@
 import datetime as dt
 import math
 import textwrap
+from functools import partial, wraps
 from itertools import zip_longest
+from typing import Protocol
+lazy from collections.abc import Callable
 
-from escpos.printer import Dummy, Usb  # type: ignore[import-untyped]
+from escpos.printer import Dummy, Usb, Win32Raw  # type: ignore[import-untyped]
 lazy from PIL import Image
+
+PROFILE: str = "TM-P80"
+
+
+class Printer(Protocol):
+    def _raw(self, msg: bytes) -> None: ...
+    def close(self) -> None: ...
+
 
 last_print_time: dt.datetime = dt.datetime.now() - dt.timedelta(seconds=10)
 print_delay_seconds: int = 3
 LINE_WIDTH: int = 48  # characters per line at normal text size
 
-p = Dummy()
+p = Dummy(profile=PROFILE)  # builds each printout in memory
+connect: Callable[[], Printer] | None = None
+connection: Printer | None = None
 
 
 def can_print() -> bool:
@@ -18,8 +31,48 @@ def can_print() -> bool:
 
 
 def init_printer(vendor_id: int, product_id: int) -> None:
-    global p
-    p = Usb(vendor_id, product_id, 0, profile="TM-P80")
+    global connect
+    connect = partial(Usb, vendor_id, product_id, 0, profile=PROFILE)
+
+
+def init_windows_printer(name: str) -> None:
+    global connect
+    connect = partial(Win32Raw, name, profile=PROFILE)
+    if name not in Win32Raw(name).printers:
+        msg = f"Windows has no printer called {name!r}"
+        raise ValueError(msg)
+
+
+def send(data: bytes) -> None:
+    global connection
+    if connect is None:
+        return
+    printer = connection or connect()
+    connection = None  # if this print fails, the next one reconnects
+    try:
+        printer._raw(data)  # noqa: SLF001
+    except Exception:
+        printer.close()
+        raise
+    if isinstance(printer, Win32Raw):
+        printer.close()  # Windows only finishes a print job when it is closed
+    else:
+        connection = printer  # reconnecting resets a USB printer, which could cut off the last printout
+
+
+def print_job[**P](build: Callable[P, None]) -> Callable[P, None]:
+    """Build the whole printout before sending it, so an error while building it prints nothing."""
+
+    @wraps(build)
+    def run(*args: P.args, **kwargs: P.kwargs) -> None:
+        global p, last_print_time
+        p = Dummy(profile=PROFILE)
+        build(*args, **kwargs)
+        if p.output:
+            send(p.output)
+            last_print_time = dt.datetime.now()
+
+    return run
 
 
 def print_columns(items: list[str], align: list[str]) -> None:
@@ -31,8 +84,8 @@ def print_columns(items: list[str], align: list[str]) -> None:
         p.textln("".join(c.rjust(width) if a == "right" else c.ljust(width) for c, a in zip(cells, align, strict=True)))
 
 
+@print_job
 def test_print() -> None:
-    global last_print_time
     if not can_print():
         print("Print canceled: Too soon since last print.")
         return
@@ -40,11 +93,10 @@ def test_print() -> None:
     p.set(bold=False, normal_textsize=True)
     p.textln("Printed: " + dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     p.cut()
-    last_print_time = dt.datetime.now()
 
 
+@print_job
 def print_dietary_summary(dietary_counts: list[tuple[str, str, str]]) -> None:
-    global last_print_time
     if not can_print():
         print("Print canceled: Too soon since last print.")
         return
@@ -59,9 +111,9 @@ def print_dietary_summary(dietary_counts: list[tuple[str, str, str]]) -> None:
     p.set(bold=False, normal_textsize=True)
     p.textln("Printed: " + dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     p.cut()
-    last_print_time = dt.datetime.now()
 
 
+@print_job
 def print_pizza_summary(
     pizza_counts: dict[str, int],
     dietary_counts: dict[str, int],
@@ -69,7 +121,6 @@ def print_pizza_summary(
     total_counts: dict[str, int],
 ) -> None:
     # for pizza sections, columns to show pizza type, count of attendees and number of pizzas
-    global last_print_time
     if not can_print():
         print("Print canceled: Too soon since last print.")
         return
@@ -126,14 +177,13 @@ def print_pizza_summary(
     p.set(bold=False, normal_textsize=True)
     p.textln("Printed: " + dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     p.cut()
-    last_print_time = dt.datetime.now()
 
 
+@print_job
 def print_pass(
     name_image: str | Image.Image, pronouns_image: str | Image.Image, reference: str, ticket_type: str, slug: str
 ) -> None:
     # No print delay check on badges or tokens: skipping one would leave an attendee without it
-    global last_print_time
     p.linedisplay_clear()
     p.image("assets/birminghack-logo-raster-bw-rs.png", center=True)
     p.ln()
@@ -158,11 +208,10 @@ def print_pass(
     p.set(bold=False, normal_textsize=True)
     p.textln("Printed: " + dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     p.cut()
-    last_print_time = dt.datetime.now()
 
 
+@print_job
 def print_food(issued_to: str, pizza_type: str, group: str, d_req: str | None = None) -> None:
-    global last_print_time
     p.linedisplay_clear()
     p.ln()
     p.set(align="center", bold=True, custom_size=True, width=3, height=3, smooth=True)
@@ -187,11 +236,10 @@ def print_food(issued_to: str, pizza_type: str, group: str, d_req: str | None = 
     p.set(bold=False, normal_textsize=True)
     p.textln("Printed: " + dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     p.cut()
-    last_print_time = dt.datetime.now()
 
 
+@print_job
 def print_security_badge() -> None:
-    global last_print_time
     if not can_print():
         print("Print canceled: Too soon since last print.")
         return
@@ -204,11 +252,10 @@ def print_security_badge() -> None:
     p.set(bold=False, normal_textsize=True)
     p.textln("Printed: " + dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     p.cut()
-    last_print_time = dt.datetime.now()
 
 
+@print_job
 def print_checked_in_summary(summary: dict[str, dict[str, int]]) -> None:
-    global last_print_time
     if not can_print():
         print("Print canceled: Too soon since last print.")
         return
@@ -237,4 +284,3 @@ def print_checked_in_summary(summary: dict[str, dict[str, int]]) -> None:
     p.ln()
     p.textln("Printed: " + dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     p.cut()
-    last_print_time = dt.datetime.now()
